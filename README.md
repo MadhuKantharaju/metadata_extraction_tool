@@ -30,8 +30,6 @@ python main_slp.py /path/to/sleap_files -o metadata_slp --device-type camera
 
 Each JSON holds `file`, `tracking_analysis`, `source_info` (extra context, not validated), `library_errors` and `schema_errors`.
 
-Filled from the file: `tracking_software_name/version`, `tracking_algorithm` (model type), `tracking_data_format`, `tracking_confidence_threshold` (`peak_threshold`), `tracking_software_settings`, `compute_hardware` (GPUs), `tracking_notes`, `n_bodyparts_tracked`, `n_individuals_tracked_per_arena` (max instances in a frame), `frames_without_tracked_individual/bodypart` (% of video frames), `tracking_manual_correction`.
-
 limits:
 - `device_type` (required) can't be read from an `.slp`; pass `--device-type`, otherwise it is reported as a schema error.
 - `tracking_software_type` is always `standard`; the file can't tell whether SLEAP was modified.
