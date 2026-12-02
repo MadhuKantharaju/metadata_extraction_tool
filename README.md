@@ -1,5 +1,5 @@
 ```powershell
-python -m pip install av pymediainfo pyexiftool jsonschema rfc3339-validator  
+python -m pip install av pymediainfo pyexiftool h5py numpy jsonschema rfc3339-validator  
 python main.py D:\videos -o metadata
 ```
 
