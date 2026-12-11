@@ -42,8 +42,8 @@ def main() -> None:
     with read_1.exiftool_session() as et:
         for video, rel in videos:
             meta, library_errors = read_1.extract(str(video), et)
-            schema_errors = read_2.check(meta, validator)
-            record = {"file": str(video), "hardware_and_acquisition": meta, "library_errors": library_errors, "schema_errors": schema_errors}
+            schema_errors = read_2.check(meta, validator)  # the values found: a variable written as null counts as missing
+            record = {"file": str(video), "hardware_and_acquisition": read_1.with_nulls(meta), "library_errors": library_errors, "schema_errors": schema_errors}
             target = out_dir / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")

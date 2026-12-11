@@ -25,13 +25,12 @@ def _refs(node) -> list[str]:
         return [r for v in node for r in _refs(v)]
     return []
 
-def load_validator(schema_path, definition: str = DEFINITION) -> Draft201909Validator:
+def load_validator(schema_path) -> Draft201909Validator:
+    if "date-time" not in FormatChecker().checkers:  
+        raise ImportError("pip install rfc3339-validator")
     with open(schema_path, encoding="utf-8") as f:
         defs = json.load(f)["$defs"]
-    # rfc3339-validator is only needed when the checked definition really uses "format": "date-time"
-    if '"date-time"' in json.dumps(_reachable(defs, definition)) and "date-time" not in FormatChecker().checkers:
-        raise ImportError("pip install rfc3339-validator")
-    return Draft201909Validator({"$defs": defs, "$ref": f"#/$defs/{definition}"}, format_checker=FormatChecker())
+    return Draft201909Validator({"$defs": defs, "$ref": f"#/$defs/{DEFINITION}"}, format_checker=FormatChecker())
 
 def check(record: dict, validator: Draft201909Validator) -> list[str]:
     return sorted(f"{'/'.join(map(str, e.absolute_path)) or '.'}: {e.message}" for e in validator.iter_errors(record))
