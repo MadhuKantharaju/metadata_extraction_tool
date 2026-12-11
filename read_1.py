@@ -1,7 +1,9 @@
+import base64
 import datetime as dt
 import json
 import math
 import re
+import unicodedata
 import av
 import exiftool
 
@@ -53,8 +55,8 @@ CONTAINERS = (
     "avi"
 )
 
-GAIN_CONTROL = {
-    "0": "None", 
+GAIN_CONTROL = {  
+    "0": "No gain adjustment",  
     "1": "Low gain up", 
     "2": "High gain up", 
     "3": "Low gain down", 
@@ -74,6 +76,52 @@ SOFTWARE_TAGS = (
     "SoftwareVersion"
 )
 
+GROUPS = (  
+    "QuickTime",
+    "RIFF",
+    "XIMEA", 
+    "EXIF",
+    "MakerNotes",
+    "XML",
+    "XMP"
+)
+
+UNIT_GROUPS = (  
+    "EXIF",
+    "MakerNotes",
+    "XIMEA",
+    "XMP"
+)
+
+
+EXACT_TAGS = [f"-{group}:{name}" for name in ("ExposureTime", "FocalLength") for group in ("EXIF", "MakerNotes", "XMP-exif")
+              ] + ["-VideoKeys:LensModel"  
+                   ] + ["-u", "-b", "-RIFF:Unknown_ximd"]  
+
+BLANK = "".join(c for c in map(chr, range(0x10000)) if c.isspace() or unicodedata.category(c) == "Cf")  
+
+MAKE_TAGS = (
+    "Make",
+    "AndroidMake",  
+    "AndroidManufacturer", 
+    "DeviceManufacturer",  
+    "AppleProappsManufacturer",  
+    "DivergentmediaClipwrapManufacturer" 
+)
+
+MODEL_TAGS = (
+    "Model",
+    "AndroidModel", 
+    "SamsungModel", 
+    "DeviceModelName",  
+    "DivergentmediaClipwrapModel", 
+    "GarminModel"  
+)
+
+PLACEHOLDERS = ("unknown", "n/a", "na", "none", "null", "-", "?")  
+
+EXPOSURE_RANGE = (1e-8, 3600)  
+FOCAL_RANGE = (0.1, 10000)  
 
 def _num(value) -> float | None:
     try:
@@ -119,6 +167,72 @@ def _tag(meta: dict, *names: str):
                 return value
     return None
 
+def _first(meta: dict, names: tuple, parse, groups: tuple = GROUPS):
+    """First "group:name" value that parse() accepts: by group, then by name. Invalid values don't hide later ones,
+    but ExifTool (-G, no -a) gives one copy of a tag per group: a blank Keys:Make hides UserData:Make."""
+    for group in groups:
+        for name in names:
+            if (value := parse(meta.get(f"{group}:{name}"))) is not None:
+                return value
+    return None
+
+def _text(value) -> str | None:  
+    return value.strip().strip(BLANK) or None if isinstance(value, str) else None  
+
+def _name(value) -> str | None:
+    text = _text(value)
+    return text if text and text.lower() not in PLACEHOLDERS else None
+
+def _within(value, low: float, high: float) -> float | None:  
+    text = _text(value) or ""
+    f = float(text) if re.fullmatch(r"\+?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", text, re.ASCII) else None  
+    return f if f is not None and low <= f <= high else None
+
+def _iso(value) -> str | None: 
+    m = re.fullmatch(r"(\d{1,9})(?: \d+)*", _text(value) or "", re.ASCII)  
+    return f"ISO {int(m[1])}" if m and int(m[1]) else None
+
+def _gain(meta: dict) -> str | None:  
+    control = lambda v: GAIN_CONTROL.get(_text(v))
+    return (_first(meta, ("Gain",), _name, ("QuickTime", "XIMEA")) 
+            or _first(meta, ("ISO", "OrgSmpteRdd18CameraIsosensitivity"), _iso, ("QuickTime", "EXIF")) 
+            or _first(meta, ("GainControl",), control, ("EXIF",))
+            or _first(meta, ("Gain",), _name, ("XMP",))
+            or _first(meta, ("ISO",), _iso, ("XMP",))
+            or _first(meta, ("GainControl",), control, ("XMP",)))
+
+def _prime_mm(lens) -> float | None: 
+    s = _text(lens) or ""
+    if re.search(r'\d\s*(?:[^a-z0-9\s.,/:"]|to\b)\s*\d|\d\s*[x×](?![a-z])|(?<![a-z])[x×]\s*\d|equiv', s, re.I):
+        return None
+    found = {float(v) for v in re.findall(r"(?<!\d)(?<!\d[.,])(\d+(?:\.\d+)?)\s*mm", s, re.I | re.ASCII)}
+    return found.pop() if len(found) == 1 and FOCAL_RANGE[0] <= min(found) <= FOCAL_RANGE[1] else None
+
+def _ximea(value) -> dict:  
+    xml = value if isinstance(value, str) else ""
+    if xml.startswith("base64:"):  
+        try:
+            xml = base64.b64decode(xml[7:], validate=True).decode("utf-8", "replace")
+        except ValueError:
+            return {}
+    if "<imageMetadata" not in xml[:1000]:
+        return {}
+    tag = dict(re.findall(r"<(cameraModel|exposure|gain|lensFocalLength)>([^<]*)</\1>", xml))
+    us = _within(tag.get("exposure"), EXPOSURE_RANGE[0] * 1e6, EXPOSURE_RANGE[1] * 1e6)
+    gain = _text(tag.get("gain")) or ""
+    return {"XIMEA:Make": "XIMEA", "XIMEA:Model": tag.get("cameraModel"), "XIMEA:ExposureTime": us and str(us / 1e6),
+            "XIMEA:Gain": f"{gain} dB" if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", gain, re.ASCII) else None,
+            "XIMEA:FocalLength": tag.get("lensFocalLength")}  
+
+def _exact(path: str, et, meta: dict) -> dict:  
+    if not (meta.get("File:FileType") == "AVI"
+            or any(key.endswith((":ExposureTime", ":FocalLength")) or key == "QuickTime:LensModel" for key in meta)):
+        return {}
+    try:
+        return et.get_metadata(path, params=EXACT_TAGS)[0]
+    except (exiftool.exceptions.ExifToolException, IndexError):  
+        return {}
+
 #pymediainfo
 def from_pymediainfo(path: str) -> dict:
     video = next((t for t in MediaInfo.parse(path).tracks if t.track_type == "Video"), None)
@@ -156,17 +270,23 @@ def from_pyexiftool(path: str, et: exiftool.ExifToolHelper) -> dict:
     start = _date(_tag(meta, *START_TAGS))
     duration = _num(_tag(meta, "Duration"))
     software, version = _split_software(str(_tag(meta, *SOFTWARE_TAGS) or "").strip())
-    focal = _num(_tag(meta, "FocalLength"))  
+    exact = _exact(path, et, meta)
+    ximea = _ximea(exact.get("RIFF:Unknown_ximd"))
+    meta, exact = {**meta, **ximea}, {**exact, **ximea}
+    mm = lambda v: _within(v, *FOCAL_RANGE)
+    focal = (_first(exact, ("FocalLength",), mm, ("EXIF", "MakerNotes", "XIMEA"))  
+             or _prime_mm(exact.get("QuickTime:LensModel"))  
+             or _first(exact, ("FocalLength",), mm, ("XMP",)))  
     return {
         "recording_start_datetime": start.isoformat() if start else None,
         "recording_end_datetime": (start + dt.timedelta(seconds=duration)).isoformat() if start and duration else None,
         "video_container_format": _container(_tag(meta, "FileType"), _tag(meta, "MajorBrand")),
-        "camera_manufacturer": _tag(meta, "Make"),
-        "camera_model": _tag(meta, "Model"),
+        "camera_manufacturer": _first(meta, MAKE_TAGS, _name),
+        "camera_model": _first(meta, MODEL_TAGS, _name),
         "recording_software_name": software,
         "recording_software_version": version,
-        "exposure_time": _num(_tag(meta, "ExposureTime")),  
-        "gain": _tag(meta, "Gain") or GAIN_CONTROL.get(_tag(meta, "GainControl")),
+        "exposure_time": _first(exact, ("ExposureTime",), lambda v: _within(v, *EXPOSURE_RANGE), UNIT_GROUPS),
+        "gain": _gain(meta),
         "lens_focal_length": focal,
         "lens_focal_length_unit": "mm" if focal is not None else None,
     }
@@ -182,3 +302,7 @@ def extract(path: str, et: exiftool.ExifToolHelper) -> tuple[dict, dict]:
             errors[library] = f"{type(e).__name__}: {e}"
     hardware = {k: values.pop(k) for k in HARDWARE if k in values}
     return {"hardware": hardware, "acquisition": values}, errors
+
+def with_nulls(meta: dict) -> dict:  
+    return {"hardware": {**dict.fromkeys(("device_type",) + HARDWARE), **meta["hardware"]},  
+            "acquisition": {**dict.fromkeys(ACQUISITION), **meta["acquisition"]}}
