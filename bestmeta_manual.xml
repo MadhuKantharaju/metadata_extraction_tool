@@ -1,0 +1,358 @@
+<tool id="bestmeta_manual" name="BeStMeta manual input" version="0.1.0+galaxy0" profile="25.1">
+    <description>for video tracking datasets</description>
+    <macros>
+        <xml name="length_unit" tokens="name">
+            <param name="@NAME@" type="select" optional="true">
+                <option value="um"/><option value="mm"/><option value="cm"/><option value="meter"/><option value="pixels"/>
+            </param>
+        </xml>
+        <xml name="time_unit" tokens="name">
+            <param name="@NAME@" type="select" optional="true">
+                <option value="milliseconds"/><option value="seconds"/><option value="minutes"/><option value="hours"/><option value="days"/>
+                <option value="weeks"/><option value="months"/><option value="years"/>
+            </param>
+        </xml>
+        <xml name="age_unit" tokens="name">
+            <param name="@NAME@" type="select" optional="true">
+                <option value="hpf"/><option value="dpf"/><option value="days"/><option value="weeks"/><option value="months"/><option value="years"/>
+            </param>
+        </xml>
+        <xml name="device_type">
+            <param name="device_type" type="select" optional="true">
+                <option value="camera"/><option value="microscope"/><option value="closed_box_system"/><option value="in_house_system"/>
+            </param>
+        </xml>
+    </macros>
+    <!-- keep µ, % and quotes as typed: the values only travel in the JSON file, never on the command line -->
+    <options sanitize="false"/>
+    <requirements>
+        <requirement type="package" version="4.26.0">jsonschema-with-format-nongpl</requirement>
+    </requirements>
+    <command><![CDATA[
+        python '$__tool_directory__/bestmeta_manual.py' '$form' '$__tool_directory__/bestmeta_schema.json' '$record'
+    ]]></command>
+    <configfiles>
+        <inputs name="form"/>
+    </configfiles>
+    <!-- names and structure are those of bestmeta_schema.json; help only where the name does not give the unit, format or meaning -->
+    <inputs>
+        <section name="dataset" title="Dataset">
+            <param name="dataset_id" type="text"/>
+            <param name="dataset_title" type="text"/>
+            <param name="dataset_license" type="text" help="e.g. CC-BY-4.0"/>
+            <param name="dataset_description" type="text" area="true"/>
+            <param name="dataset_doi" type="text" help="https://doi.org/..."/>
+            <param name="publication_doi" type="text" help="https://doi.org/..."/>
+            <param name="dataset_creator_name" type="text" area="true" help="one per line"/>
+            <param name="dataset_creator_orcid" type="text" area="true" help="one per line, https://orcid.org/..."/>
+            <param name="dataset_contact_email" type="text"/>
+            <param name="research_domain" type="text"/>
+            <param name="raw_data_repository" type="text"/>
+            <param name="raw_data_repository_url" type="text" help="https://..."/>
+            <param name="raw_tracking_data_format" type="text" area="true" help="one per line"/>
+            <param name="dataset_version" type="text" help="e.g. 1.0.0"/>
+            <param name="dataset_created_date" type="text" help="YYYY-MM-DD"/>
+            <param name="raw_tracking_data_doi" type="text" help="https://doi.org/..."/>
+            <param name="analysis_code_repository" type="text"/>
+            <param name="analysis_code_repository_url" type="text" help="https://..."/>
+            <param name="analysis_code_doi" type="text" help="https://doi.org/..."/>
+            <param name="dataset_notes" type="text" area="true"/>
+        </section>
+        <section name="experimental_conditions" title="Experimental conditions">
+            <repeat name="subject" title="Subject" min="1">
+                <param name="subject_type" type="select" optional="true">
+                    <option value="organism"/><option value="cell"/>
+                </param>
+                <param name="species_name" type="text" help="e.g. Danio rerio"/>
+                <param name="n_individuals_represented" type="integer" optional="true" help="individuals this entry stands for"/>
+                <param name="species_ncbi_taxon_id" type="text" help="e.g. 7955"/>
+                <param name="strain" type="text"/>
+                <param name="genotype" type="text"/>
+                <param name="sex" type="select" optional="true">
+                    <option value="male"/><option value="female"/><option value="hermaphrodite"/><option value="mixed"/><option value="unknown"/>
+                    <option value="not_applicable"/>
+                </param>
+                <param name="body_length_value" type="float" optional="true"/>
+                <expand macro="length_unit" name="body_length_unit"/>
+                <param name="housing_conditions" type="text" area="true"/>
+                <param name="subject_colour" type="text"/>
+                <param name="developmental_stage" type="select" optional="true">
+                    <option value="larval"/><option value="juvenile"/><option value="adult"/><option value="embryonic"/><option value="pupal"/>
+                    <option value="subadult"/>
+                </param>
+                <param name="developmental_stage_value" type="float" optional="true"/>
+                <expand macro="age_unit" name="developmental_stage_unit"/>
+                <param name="age_value" type="float" optional="true"/>
+                <expand macro="age_unit" name="age_unit"/>
+                <param name="weight_value" type="float" optional="true"/>
+                <param name="weight_unit" type="select" optional="true">
+                    <option value="ug"/><option value="mg"/><option value="gram"/><option value="kg"/>
+                </param>
+            </repeat>
+            <section name="experiment" title="Experiment" expanded="true">
+                <param name="n_individuals_total" type="integer" optional="true"/>
+                <param name="n_individuals_per_arena" type="integer" optional="true"/>
+                <param name="assay_type" type="text"/>
+                <param name="experiment_start_datetime" type="text" help="e.g. 2026-03-01T09:15:00+01:00"/>
+                <param name="experiment_end_datetime" type="text" help="e.g. 2026-03-01T09:15:00+01:00"/>
+                <param name="arena_shape" type="select" optional="true">
+                    <option value="circular"/><option value="rectangular"/><option value="square"/><option value="plus_maze"/><option value="y_maze"/>
+                    <option value="t_maze"/><option value="other"/>
+                </param>
+                <param name="arena_type" type="select" optional="true">
+                    <option value="petridish"/><option value="aquarium"/><option value="open_field"/><option value="home_cage"/>
+                    <option value="plus_maze"/><option value="y_maze"/><option value="t_maze"/><option value="multiwell_plate"/>
+                    <option value="light_dark_box"/><option value="elevated_plus_maze"/><option value="custom"/><option value="other"/>
+                </param>
+                <param name="arena_length" type="float" optional="true"/>
+                <expand macro="length_unit" name="arena_length_unit"/>
+                <param name="arena_width" type="float" optional="true"/>
+                <expand macro="length_unit" name="arena_width_unit"/>
+                <param name="arena_height" type="float" optional="true"/>
+                <expand macro="length_unit" name="arena_height_unit"/>
+                <param name="arena_diameter" type="float" optional="true"/>
+                <expand macro="length_unit" name="arena_diameter_unit"/>
+                <param name="water_depth" type="float" optional="true"/>
+                <expand macro="length_unit" name="water_depth_unit"/>
+                <param name="plate_well_count" type="integer" optional="true"/>
+                <param name="well_shape_cross_section" type="select" optional="true">
+                    <option value="circular"/><option value="square"/><option value="other"/>
+                </param>
+                <param name="mortality" type="select" optional="true" help="true if a subject died">
+                    <option value="true"/><option value="false"/>
+                </param>
+                <param name="n_individuals_start" type="integer" optional="true"/>
+                <param name="n_individuals_end" type="integer" optional="true"/>
+                <param name="assay_description" type="text" area="true"/>
+                <param name="mortality_notes" type="text" area="true"/>
+                <section name="environmental_conditions" title="Environmental conditions" expanded="true">
+                    <param name="feed_type" type="text"/>
+                    <param name="water_ph" type="float" optional="true"/>
+                    <param name="water_temperature" type="float" optional="true"/>
+                    <param name="water_temperature_unit" type="select" optional="true">
+                        <option value="celsius"/><option value="fahrenheit"/><option value="kelvin"/>
+                    </param>
+                    <param name="light_cycle_type" type="select" optional="true">
+                        <option value="cyclic_ld"/><option value="constant_light"/><option value="constant_dark"/><option value="other"/>
+                    </param>
+                    <param name="light_cycle_detail" type="text" help="e.g. 14:10 LD"/>
+                    <param name="humidity" type="float" optional="true" help="% relative humidity"/>
+                </section>
+            </section>
+            <section name="manipulation" title="Manipulation" expanded="true">
+                <param name="treatment_name" type="text"/>
+                <param name="treatment_description" type="text" area="true"/>
+                <param name="exposure_compound_name" type="text"/>
+                <param name="exposure_compound_chebi_id" type="text" help="e.g. CHEBI:15930"/>
+                <param name="exposure_concentration" type="float" optional="true" help="nominal"/>
+                <param name="exposure_concentration_unit" type="select" optional="true">
+                    <option value="mg_per_l"/><option value="ug_per_l"/><option value="mmol_per_l"/><option value="umol_per_l"/>
+                </param>
+                <param name="exposure_type" type="select" optional="true">
+                    <option value="acute"/><option value="chronic"/>
+                </param>
+                <param name="well_shape_bottom" type="select" optional="true">
+                    <option value="flat_bottom"/><option value="u_bottom"/><option value="v_bottom"/><option value="other"/>
+                </param>
+                <param name="habituation_duration" type="float" optional="true"/>
+                <expand macro="time_unit" name="habituation_duration_unit"/>
+                <param name="habituation_protocol" type="text" area="true"/>
+                <param name="housing_conditions" type="text" area="true"/>
+                <param name="exposure_route" type="select" optional="true">
+                    <option value="waterborne"/><option value="dietary"/><option value="injection_ip"/><option value="injection_iv"/>
+                    <option value="gavage"/><option value="topical"/><option value="inhalation"/><option value="other"/>
+                </param>
+                <param name="exposure_duration" type="float" optional="true"/>
+                <expand macro="time_unit" name="exposure_duration_unit"/>
+                <param name="solvent_vehicle" type="text"/>
+                <param name="control_type" type="select" multiple="true">
+                    <option value="solvent_control"/><option value="vehicle_control"/><option value="naive_control"/><option value="sham_control"/>
+                    <option value="positive_control"/><option value="negative_control"/><option value="untreated_control"/>
+                    <option value="historical_control"/><option value="other"/>
+                </param>
+            </section>
+            <param name="experiment_notes" type="text" area="true"/>
+        </section>
+        <section name="hardware_and_acquisition" title="Hardware and acquisition">
+            <section name="hardware" title="Hardware" expanded="true">
+                <expand macro="device_type"/>
+                <param name="camera_manufacturer" type="text"/>
+                <param name="camera_model" type="text"/>
+                <param name="lens_focal_length" type="float" optional="true"/>
+                <expand macro="length_unit" name="lens_focal_length_unit"/>
+                <param name="camera_count" type="integer" optional="true"/>
+                <param name="camera_distance" type="float" optional="true" help="from lens to arena floor"/>
+                <expand macro="length_unit" name="camera_distance_unit"/>
+                <param name="camera_interface" type="select" optional="true">
+                    <option value="usb2"/><option value="usb3"/><option value="gige"/><option value="camera_link"/><option value="coaxpress"/>
+                    <option value="firewire"/><option value="hdmi"/><option value="wireless"/><option value="internal_integrated"/>
+                    <option value="other"/>
+                </param>
+                <param name="camera_position" type="select" multiple="true">
+                    <option value="overhead"/><option value="lateral"/><option value="other"/>
+                </param>
+                <param name="camera_sensor_type" type="select" optional="true">
+                    <option value="ccd"/><option value="cmos"/><option value="scmos"/><option value="emccd"/><option value="other"/>
+                </param>
+                <param name="camera_type" type="select" optional="true">
+                    <option value="machine_vision_camera"/><option value="webcam"/><option value="smartphone_camera"/><option value="action_camera"/>
+                    <option value="dslr_mirrorless_camera"/><option value="thermal_camera"/><option value="other"/>
+                </param>
+                <param name="closed_box_system_name" type="select" optional="true">
+                    <option value="zebrabox"/><option value="daniovision"/><option value="toxmate"/><option value="noldus_phenotyper"/>
+                    <option value="other"/>
+                </param>
+                <param name="closed_box_system_version" type="text"/>
+                <param name="contrast_polarity" type="select" optional="true">
+                    <option value="bright_on_dark"/><option value="dark_on_bright"/><option value="mixed"/><option value="unknown"/>
+                </param>
+                <param name="field_of_view_height" type="float" optional="true"/>
+                <param name="field_of_view_width" type="float" optional="true"/>
+                <expand macro="length_unit" name="field_of_view_unit"/>
+                <param name="hardware_notes" type="text" area="true"/>
+                <param name="in_house_system_components" type="text" area="true" help="one per line"/>
+                <param name="in_house_system_description" type="text" area="true"/>
+                <param name="in_house_system_designer" type="text"/>
+                <param name="microscope_lot_number" type="text"/>
+                <param name="microscope_manufacturer" type="text"/>
+                <param name="microscope_model" type="text"/>
+                <param name="microscope_serial_number" type="text"/>
+                <param name="microscope_type" type="select" optional="true">
+                    <option value="upright"/><option value="inverted"/><option value="dissection"/><option value="electrophysiology"/>
+                    <option value="other"/>
+                </param>
+                <param name="objective_magnification" type="float" optional="true" help="e.g. 10 for 10x"/>
+                <param name="subjects_per_field_of_view" type="integer" optional="true"/>
+                <param name="well_plate_format" type="select" optional="true">
+                    <option value="well_6"/><option value="well_12"/><option value="well_24"/><option value="well_48"/><option value="well_96"/>
+                    <option value="well_384"/><option value="other"/>
+                </param>
+            </section>
+            <section name="acquisition" title="Acquisition" expanded="true">
+                <param name="frame_rate" type="float" optional="true" help="frames per second"/>
+                <param name="recording_duration" type="text" help="ISO 8601, e.g. PT1H15M30S"/>
+                <param name="video_codec" type="select" optional="true" help="mpeg4 = DivX/Xvid, not the mp4 container">
+                    <option value="h264"/><option value="h265"/><option value="ffv1"/><option value="av1"/><option value="mjpeg"/>
+                    <option value="mpeg4"/><option value="raw"/><option value="other"/>
+                </param>
+                <param name="video_resolution_height" type="integer" optional="true" help="pixels"/>
+                <param name="video_resolution_width" type="integer" optional="true" help="pixels"/>
+                <param name="recording_end_datetime" type="text" help="e.g. 2026-03-01T09:15:00+01:00"/>
+                <param name="recording_start_datetime" type="text" help="e.g. 2026-03-01T09:15:00+01:00"/>
+                <param name="total_frame_count" type="integer" optional="true"/>
+                <param name="video_container_format" type="select" optional="true">
+                    <option value="mp4"/><option value="avi"/><option value="hdf5"/><option value="mov"/><option value="image_seq"/>
+                    <option value="other"/>
+                </param>
+                <param name="color_mode" type="select" optional="true">
+                    <option value="grayscale"/><option value="rgb"/><option value="other"/>
+                </param>
+                <param name="recording_software_name" type="text"/>
+                <param name="recording_software_version" type="text"/>
+                <param name="bit_depth" type="integer" optional="true" help="per channel"/>
+                <param name="exposure_time" type="float" optional="true" help="ms per frame"/>
+                <param name="gain" type="text" help="with unit, e.g. 6 dB"/>
+                <param name="acquisition_notes" type="text" area="true"/>
+                <param name="illumination_illuminance" type="float" optional="true" help="lx"/>
+                <param name="illumination_type" type="select" optional="true">
+                    <option value="white_light"/><option value="infrared"/><option value="fluorescent"/><option value="led"/><option value="ambient"/>
+                    <option value="none"/><option value="other"/>
+                </param>
+                <param name="illumination_wavelength" type="float" optional="true" help="nm"/>
+                <param name="noise_reduction_method" type="text"/>
+                <param name="spatial_resolution" type="float" optional="true" help="mm per pixel"/>
+            </section>
+            <param name="hardware_acquisition_notes" type="text" area="true"/>
+        </section>
+        <section name="statistical_analysis" title="Statistical analysis">
+            <param name="statistical_software_name" type="text"/>
+            <param name="statistical_software_version" type="text"/>
+            <param name="statistical_tests" type="text" area="true" help="one per line"/>
+            <param name="statistical_models" type="text" area="true" help="one per line"/>
+            <param name="multiple_testing_correction" type="text"/>
+            <param name="significance_level" type="float" optional="true" help="e.g. 0.05"/>
+            <param name="effect_size_measure" type="text" area="true" help="one per line"/>
+            <param name="confidence_interval_level" type="text" area="true" help="one per line, e.g. 95% CI"/>
+            <param name="sample_size_analysis" type="text" area="true" help="one per line"/>
+            <param name="statistics_notes" type="text" area="true"/>
+        </section>
+        <section name="tracking_analysis" title="Tracking analysis">
+            <expand macro="device_type"/>
+            <param name="tracking_software_name" type="text"/>
+            <param name="tracking_algorithm" type="text" area="true" help="one per line"/>
+            <param name="tracking_software_type" type="select" optional="true">
+                <option value="standard"/><option value="custom"/><option value="modified_standard"/><option value="unknown"/>
+            </param>
+            <param name="tracking_software_version" type="text"/>
+            <param name="tracking_software_settings" type="text" area="true"/>
+            <param name="tracking_data_format" type="text" area="true" help="one per line"/>
+            <param name="tracking_confidence_threshold" type="float" optional="true" help="e.g. 0.9"/>
+            <param name="tracking_manual_correction" type="select" optional="true" help="true if checked or corrected by hand">
+                <option value="true"/><option value="false"/>
+            </param>
+            <param name="compute_hardware" type="text" area="true" help="one per line"/>
+            <param name="preprocessing_steps" type="select" multiple="true">
+                <option value="background_subtraction"/><option value="brightness_normalization"/><option value="contrast_enhancement"/>
+                <option value="spatial_filtering"/><option value="temporal_filtering"/><option value="roi_masking"/><option value="noise_reduction"/>
+                <option value="frame_averaging"/><option value="perspective_correction"/><option value="colour_space_conversion"/>
+                <option value="thresholding"/><option value="image_stabilization"/><option value="other"/>
+            </param>
+            <param name="n_individuals_tracked_per_arena" type="integer" optional="true"/>
+            <param name="n_bodyparts_tracked" type="integer" optional="true" help="1 for centroid tracking"/>
+            <param name="dropped_frames_count" type="integer" optional="true"/>
+            <param name="frames_without_tracked_individual" type="float" optional="true" help="% of frames"/>
+            <param name="frames_without_tracked_bodypart" type="float" optional="true" help="% of frames"/>
+            <param name="behavioral_metrics" type="text" area="true" help="one per line"/>
+            <param name="endpoint_definitions" type="text" area="true" help="one per line"/>
+            <param name="dropped_frames_reason" type="text"/>
+            <param name="tracking_notes" type="text" area="true"/>
+        </section>
+    </inputs>
+    <outputs>
+        <data name="record" format="json"/>
+    </outputs>
+    <tests>
+        <test>
+            <section name="dataset">
+                <param name="dataset_title" value="&quot;AB&quot; larvae, 28 °C, 5 % DMSO, 10 µg/L"/>
+                <param name="dataset_creator_name" value="A. Example&#10;&#10; B. Example "/>
+            </section>
+            <section name="experimental_conditions">
+                <repeat name="subject">
+                    <param name="subject_type" value="organism"/>
+                    <param name="species_name" value="Danio rerio"/>
+                    <param name="age_value" value="5"/>
+                </repeat>
+                <repeat name="subject">
+                    <param name="subject_type" value="cell"/>
+                </repeat>
+                <section name="experiment">
+                    <param name="n_individuals_total" value="96"/>
+                    <param name="mortality" value="false"/>
+                </section>
+                <section name="manipulation">
+                    <param name="control_type" value="solvent_control,positive_control"/>
+                </section>
+            </section>
+            <output name="record">
+                <assert_contents>
+                    <has_json_property_with_text property="dataset_title" text="&quot;AB&quot; larvae, 28 °C, 5 % DMSO, 10 µg/L"/>
+                    <has_json_property_with_value property="dataset_creator_name" value="[&quot;A. Example&quot;, &quot;B. Example&quot;]"/>
+                    <has_json_property_with_value property="age_value" value="5"/>
+                    <has_json_property_with_value property="n_individuals_total" value="96"/>
+                    <has_json_property_with_value property="mortality" value="false"/>
+                    <has_json_property_with_value property="control_type" value="[&quot;solvent_control&quot;, &quot;positive_control&quot;]"/>
+                    <has_json_property_with_value property="frame_rate" value="null"/>
+                    <has_text text="experimental_conditions/subject/1: 'species_name' is a required property"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+Enter what is known about the dataset and leave the rest blank. The result is one JSON file with every BeStMeta variable,
+``null`` if it was left blank, and ``schema_errors``: what the BeStMeta schema requires but is missing, or finds wrong.
+    ]]></help>
+    <citations>
+        <citation type="bibtex">@misc{bestmeta, author = {Bredemeyer, Steffi}, title = {{BeStMeta} Metadata Schema}, year = {2026}, url = {https://w3id.org/bestmeta/schema}}</citation>
+    </citations>
+</tool>
