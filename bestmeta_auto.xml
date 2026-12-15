@@ -1,0 +1,55 @@
+<tool id="bestmeta_auto" name="BeStMeta automatic extraction" version="0.1.0+galaxy0" profile="25.1">
+    <description>from a video file</description>
+    <requirements>
+        <requirement type="package" version="19.0.2">av</requirement>
+        <requirement type="package" version="7.0.1">pymediainfo</requirement>
+        <requirement type="package" version="0.5.6">pyexiftool</requirement>
+        <requirement type="package" version="4.26.0">jsonschema-with-format-nongpl</requirement>
+    </requirements>
+    <required_files>
+        <include path="main.py"/>
+        <include path="read_1.py"/>
+        <include path="read_2.py"/>
+        <include path="bestmeta_schema.json"/>
+    </required_files>
+    <command><![CDATA[
+        ## main.py needs the file extension and writes the file name into the JSON; unsanitized: ü and µ stay as they are
+        #from shlex import quote
+        #set $name = $video.unsanitized.name.replace("/", "_")
+        #if not $name.lower().endswith((".avi", ".mov", ".mp4"))
+            #set $name = $name + "." + $video.ext
+        #end if
+        ln -s '$video' $quote($name) &&
+        python '$__tool_directory__/main.py' $quote($name) &&
+        mv metadata/*.json '$record'
+    ]]></command>
+    <inputs>
+        <!-- binary: the type Galaxy gives to videos it does not recognise, e.g. from Sony and GoPro cameras -->
+        <param name="video" type="data" format="avi,mov,mp4,binary"/>
+    </inputs>
+    <outputs>
+        <data name="record" format="json"/>
+    </outputs>
+    <tests>
+        <test>
+            <param name="video" value="video.mp4"/>
+            <output name="record">
+                <assert_contents>
+                    <has_json_property_with_text property="file" text="video.mp4"/>
+                    <!-- one variable from each library -->
+                    <has_json_property_with_value property="frame_rate" value="25"/>
+                    <has_json_property_with_value property="total_frame_count" value="10"/>
+                    <has_json_property_with_text property="video_container_format" text="mp4"/>
+                    <has_json_property_with_value property="library_errors" value="{}"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+    <help><![CDATA[
+Upload an .avi, .mp4 or .mov file. The result is one JSON file with the variables read from the video, ``null`` if the file
+does not give them, and ``schema_errors``: what the BeStMeta schema requires but is missing, or finds wrong.
+    ]]></help>
+    <citations>
+        <citation type="bibtex">@misc{bestmeta, author = {Bredemeyer, Steffi}, title = {{BeStMeta} Metadata Schema}, year = {2026}, url = {https://w3id.org/bestmeta/schema}}</citation>
+    </citations>
+</tool>

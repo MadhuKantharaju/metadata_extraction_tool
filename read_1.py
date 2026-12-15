@@ -274,6 +274,7 @@ def from_pyexiftool(path: str, et: exiftool.ExifToolHelper) -> dict:
     ximea = _ximea(exact.get("RIFF:Unknown_ximd"))
     meta, exact = {**meta, **ximea}, {**exact, **ximea}
     mm = lambda v: _within(v, *FOCAL_RANGE)
+    ms = lambda v: (s := _within(v, *EXPOSURE_RANGE)) and round(s * 1000, 9)  # the tags are in seconds
     focal = (_first(exact, ("FocalLength",), mm, ("EXIF", "MakerNotes", "XIMEA"))  
              or _prime_mm(exact.get("QuickTime:LensModel"))  
              or _first(exact, ("FocalLength",), mm, ("XMP",)))  
@@ -285,7 +286,7 @@ def from_pyexiftool(path: str, et: exiftool.ExifToolHelper) -> dict:
         "camera_model": _first(meta, MODEL_TAGS, _name),
         "recording_software_name": software,
         "recording_software_version": version,
-        "exposure_time": _first(exact, ("ExposureTime",), lambda v: _within(v, *EXPOSURE_RANGE), UNIT_GROUPS),
+        "exposure_time": _first(exact, ("ExposureTime",), ms, UNIT_GROUPS),
         "gain": _gain(meta),
         "lens_focal_length": focal,
         "lens_focal_length_unit": "mm" if focal is not None else None,
